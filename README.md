@@ -12,7 +12,7 @@ CipherWatch embeds an autonomous DevSecOps triage agent (**CipherWatch Security 
 ## Judge Testing Instructions
 1. Install CipherWatch onto a test Jira Cloud site using the provided Atlassian Forge Installation Link.
 2. Create or open a Jira issue containing a sample secret (e.g., `AWS_KEY=AKIAIOSFODNN7EXAMPLE`) or CVE reference (e.g., `CVE-2026-21858`).
-3. Open **Rovo Chat** in Jira, select **CipherWatch Security Sentinel**, and ask: `Audit Jira issue PROJ-1 for security risks and post a triage report`.
+3. Open **Rovo Chat** in Jira, select **CipherWatch Security Sentinel**, and ask: `Audit Jira issue ENGS-30 for security risks and post a triage report comment.`
 
 ## Privacy Policy
 CipherWatch runs 100% on Atlassian-hosted Forge compute with zero external data egress (`Runs on Atlassian` eligible). Issue text is analyzed transiently in memory and never stored outside your Jira tenant.
