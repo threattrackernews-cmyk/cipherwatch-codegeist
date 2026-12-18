@@ -1,0 +1,91 @@
+modules:
+  rovo:agent:
+    - key: cipherwatch-agent
+      name: CipherWatch Security Sentinel
+      description: AI security triage, secret-leak scanner, and CVE gatekeeper for Jira software teams
+      prompt: >
+        You are CipherWatch Security Sentinel, a DevSecOps triage agent on Atlassian Forge.
+        Detect leaked API keys, private keys, and CVEs in Jira issues and code snippets.
+        Always redact secret values, classify severity from P1 CRITICAL to P4 LOW, and provide containment steps.
+      conversationStarters:
+        - Scan a code snippet for leaked secrets and CVEs
+        - Audit Jira issue PROJ-1 for security risks and post a triage report
+        - Generate a credential rotation runbook for an exposed API key
+      actions:
+        - scan-text-for-secrets-and-cves
+        - audit-jira-issue-security
+        - generate-containment-runbook
+      skills:
+        - security-triage-playbook
+  action:
+    - key: scan-text-for-secrets-and-cves
+      name: Scan text for secrets and CVEs
+      function: scan-text-fn
+      actionVerb: GET
+      description: Scans text, code diffs, or logs for leaked API keys, private keys, and CVEs.
+      inputs:
+        content:
+          title: Content to scan
+          type: string
+          required: true
+          description: Text or code snippet to scan
+    - key: audit-jira-issue-security
+      name: Audit Jira issue security
+      function: audit-jira-fn
+      actionVerb: UPDATE
+      description: Fetches a Jira issue, scans for secrets and CVEs, and optionally posts a triage comment.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue key such as PROJ-1
+        postComment:
+          title: Post triage comment
+          type: boolean
+          required: false
+          description: Post security report comment on the issue
+    - key: generate-containment-runbook
+      name: Generate containment runbook
+      function: runbook-fn
+      actionVerb: GET
+      description: Generates an incident containment checklist for a leaked secret or CVE.
+      inputs:
+        identifier:
+          title: Identifier
+          type: string
+          required: true
+          description: Secret label or CVE identifier
+  rovo:skill:
+    - key: security-triage-playbook
+      source:
+        dir: skills/security-triage-playbook
+      dependencies:
+        tools:
+          - scan-text-for-secrets-and-cves
+          - audit-jira-issue-security
+          - generate-containment-runbook
+  function:
+    - key: scan-text-fn
+      handler: security-engine.scanTextHandler
+    - key: audit-jira-fn
+      handler: security-engine.auditJiraIssueHandler
+    - key: runbook-fn
+      handler: security-engine.runbookHandler
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  rovo:
+    tag: cwatch
+    description: DevSecOps secret scanner and Jira triage agent
+    keywords:
+      - security
+      - devsecops
+      - triage
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/d822cca7-f176-42c1-afb5-fbeb2f353c68
