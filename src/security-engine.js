@@ -55,3 +55,10 @@ export async function runbookHandler(payload) {
   const id = String(payload.identifier || "Asset");
   return { identifier: id, checklist: [`1. Revoke/patch ${id} immediately.`, "2. Audit access logs during exposure window.", "3. Rotate downstream secrets & verify clean CipherWatch re-scan."] };
 }
+
+import Resolver from "@forge/resolver";
+const resolver = new Resolver();
+resolver.define("auditPanelAction", async ({ payload }) => {
+  return await auditJiraIssueHandler(payload);
+});
+export const panelResolverHandler = resolver.getDefinitions();

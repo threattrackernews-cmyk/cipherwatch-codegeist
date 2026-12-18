@@ -1,4 +1,12 @@
 modules:
+  jira:issuePanel:
+    - key: cipherwatch-issue-panel
+      resource: issue-panel-res
+      resolver:
+        function: panel-resolver-fn
+      render: native
+      title: CipherWatch Security Gatekeeper
+      icon: https://atlassian.com
   rovo:agent:
     - key: cipherwatch-agent
       name: CipherWatch Security Sentinel
@@ -9,7 +17,7 @@ modules:
         Always redact secret values, classify severity from P1 CRITICAL to P4 LOW, and provide containment steps.
       conversationStarters:
         - Scan a code snippet for leaked secrets and CVEs
-        - Audit Jira issue PROJ-1 for security risks and post a triage report
+        - Audit Jira issue ENGS-30 for security risks and post a triage report comment
         - Generate a credential rotation runbook for an exposed API key
       actions:
         - scan-text-for-secrets-and-cves
@@ -17,6 +25,13 @@ modules:
         - generate-containment-runbook
       skills:
         - security-triage-playbook
+  rovo:mcp:
+    - key: cipherwatch-mcp
+      name: CipherWatch MCP Server
+      tools:
+        - scan-text-for-secrets-and-cves
+        - audit-jira-issue-security
+        - generate-containment-runbook
   action:
     - key: scan-text-for-secrets-and-cves
       name: Scan text for secrets and CVEs
@@ -39,7 +54,7 @@ modules:
           title: Jira issue key
           type: string
           required: true
-          description: Jira issue key such as PROJ-1
+          description: Jira issue key such as ENGS-30
         postComment:
           title: Post triage comment
           type: boolean
@@ -66,12 +81,17 @@ modules:
           - audit-jira-issue-security
           - generate-containment-runbook
   function:
+    - key: panel-resolver-fn
+      handler: security-engine.panelResolverHandler
     - key: scan-text-fn
       handler: security-engine.scanTextHandler
     - key: audit-jira-fn
       handler: security-engine.auditJiraIssueHandler
     - key: runbook-fn
       handler: security-engine.runbookHandler
+resources:
+  - key: issue-panel-res
+    path: src/issue-panel.jsx
 permissions:
   scopes:
     - read:jira-work
