@@ -6,7 +6,7 @@ modules:
         function: panel-resolver-fn
       render: native
       title: CipherWatch Security Gatekeeper
-      icon: https://atlassian.com
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   rovo:agent:
     - key: cipherwatch-agent
       name: CipherWatch Security Sentinel

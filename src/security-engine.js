@@ -10,9 +10,11 @@ const RULES = [
   { id: "PASS-ASSIGN", label: "Hardcoded Secret Assignment", sev: "P2 HIGH", re: /(?:password|passwd|secret|api_key|token)\s*[:=]\s*["']([^"'\s]{8,})["']/gi },
 ];
 
+const ISSUE_KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
+
 const redact = (v) => (!v || v.length <= 8 ? "********" : `${v.slice(0, 4)}...${v.slice(-4)}`);
 
-function analyze(text) {
+export function analyze(text) {
   const input = String(text || "");
   const findings = [];
   for (const r of RULES) {
@@ -28,37 +30,55 @@ function analyze(text) {
   return { status: findings.length ? "ACTION_REQUIRED" : "PASS", highestSeverity, findingCount: findings.length, findings };
 }
 
-const adfText = (n) => !n ? "" : typeof n === "string" ? n : Array.isArray(n) ? n.map(adfText).join(" ") : (n.text ? n.text + " " : "") + adfText(n.content);
+export const adfText = (n) => !n ? "" : typeof n === "string" ? n : Array.isArray(n) ? n.map(adfText).join(" ") : (n.text ? n.text + " " : "") + adfText(n.content);
 
-export async function scanTextHandler(payload) {
-  return analyze(payload.content || "");
+export async function scanTextHandler(payload = {}) {
+  const safe = payload && typeof payload === "object" ? payload : {};
+  return analyze(safe.content || "");
 }
 
-export async function auditJiraIssueHandler(payload) {
-  const key = String(payload.issueKey || "").trim().toUpperCase();
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${key}?fields=summary,description`);
-  if (!res.ok) return { error: `Jira HTTP ${res.status} for ${key}` };
-  const issue = await res.json();
-  const scan = analyze(`${issue.fields?.summary || ""}\n${adfText(issue.fields?.description)}`);
-  if (payload.postComment) {
-    const lines = [`CipherWatch Gatekeeper: ${scan.highestSeverity} (${scan.findingCount} finding(s))`, ...scan.findings.map((f, i) => `${i + 1}. [${f.severity}] ${f.label} (${f.sample}) - ${f.action}`)];
-    if (!scan.findings.length) lines.push("No leaked secrets or CVEs detected.");
-    await api.asApp().requestJira(route`/rest/api/3/issue/${key}/comment`, {
-      method: "POST", headers: { "Accept": "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ body: { type: "doc", version: 1, content: lines.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })) } })
-    });
+export async function auditJiraIssueHandler(payload = {}) {
+  const safe = payload && typeof payload === "object" ? payload : {};
+  const key = String(safe.issueKey || "").trim().toUpperCase();
+  if (!ISSUE_KEY_RE.test(key)) {
+    return { error: "Invalid or missing Jira issue key (expected format e.g. ENGS-30)." };
   }
-  return { issueKey: key, commentPosted: Boolean(payload.postComment), ...scan };
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${key}?fields=summary,description`);
+    if (!res.ok) return { error: `Jira HTTP ${res.status} for ${key}` };
+    const issue = await res.json();
+    const scan = analyze(`${issue.fields?.summary || ""}\n${adfText(issue.fields?.description)}`);
+    let commentPosted = false;
+    let commentError = null;
+    if (safe.postComment) {
+      const lines = [`CipherWatch Gatekeeper: ${scan.highestSeverity} (${scan.findingCount} finding(s))`, ...scan.findings.map((f, i) => `${i + 1}. [${f.severity}] ${f.label} (${f.sample}) - ${f.action}`)];
+      if (!scan.findings.length) lines.push("No leaked secrets or CVEs detected.");
+      const commentRes = await api.asApp().requestJira(route`/rest/api/3/issue/${key}/comment`, {
+        method: "POST", headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ body: { type: "doc", version: 1, content: lines.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })) } })
+      });
+      commentPosted = Boolean(commentRes && commentRes.ok);
+      if (!commentPosted) {
+        commentError = `Failed to post Jira comment (HTTP ${commentRes ? commentRes.status : "unknown"}).`;
+      }
+    }
+    const result = { issueKey: key, commentPosted, ...scan };
+    if (commentError) result.commentError = commentError;
+    return result;
+  } catch (err) {
+    return { error: `Jira API error for ${key}: ${err?.message || String(err)}` };
+  }
 }
 
-export async function runbookHandler(payload) {
-  const id = String(payload.identifier || "Asset");
+export async function runbookHandler(payload = {}) {
+  const safe = payload && typeof payload === "object" ? payload : {};
+  const id = String(safe.identifier || "Asset").trim() || "Asset";
   return { identifier: id, checklist: [`1. Revoke/patch ${id} immediately.`, "2. Audit access logs during exposure window.", "3. Rotate downstream secrets & verify clean CipherWatch re-scan."] };
 }
 
 import Resolver from "@forge/resolver";
 const resolver = new Resolver();
 resolver.define("auditPanelAction", async ({ payload }) => {
-  return await auditJiraIssueHandler(payload);
+  return await auditJiraIssueHandler(payload || {});
 });
 export const panelResolverHandler = resolver.getDefinitions();

@@ -15,7 +15,9 @@ const App = () => {
     setBusy(true);
     try {
       const res = await invoke("auditPanelAction", { issueKey, postComment });
-      setReport(res);
+      setReport(res || { error: "Empty response from CipherWatch resolver." });
+    } catch (err) {
+      setReport({ error: err?.message || "Failed to run CipherWatch security audit." });
     } finally {
       setBusy(false);
     }
@@ -26,6 +28,19 @@ const App = () => {
   }, [issueKey]);
 
   if (!report) return <Text>Scanning {issueKey || "issue"} with CipherWatch...</Text>;
+
+  if (report.error) {
+    return (
+      <Stack space="space.150">
+        <SectionMessage appearance="error" title="CipherWatch Audit Error">
+          <Text>{report.error}</Text>
+        </SectionMessage>
+        <Button appearance="primary" isDisabled={busy} onClick={() => runAudit(false)}>
+          {busy ? "Retrying Scan..." : "Retry Security Scan"}
+        </Button>
+      </Stack>
+    );
+  }
 
   const tone = report.highestSeverity === "P1 CRITICAL" ? "error"
     : report.highestSeverity === "P2 HIGH" ? "warning" : "success";
@@ -38,10 +53,16 @@ const App = () => {
           {report.commentPosted ? " Triage report posted to issue comments." : ""}
         </Text>
       </SectionMessage>
+      {report.commentError ? (
+        <SectionMessage appearance="warning" title="Comment Not Posted">
+          <Text>{report.commentError}</Text>
+        </SectionMessage>
+      ) : null}
       {report.findings?.map((f, idx) => (
         <Box key={idx}>
           <Text>
-            <Badge appearance="removed">{f.severity}</Badge> <Strong>{f.label}</Strong> ({f.sample}) — {f.action}
+            <Badge appearance={f.severity === "P1 CRITICAL" ? "removed" : "important"}>{f.severity}</Badge>{" "}
+            <Strong>{f.label}</Strong> ({f.sample}) — {f.action}
           </Text>
         </Box>
       ))}
